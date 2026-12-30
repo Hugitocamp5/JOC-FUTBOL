@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La Pizarra del Fútbol</title>
+<meta name="claude:search" content="Juego de preguntas de fútbol en español con tres niveles. Modos de respuesta escrita, opciones A B C, adivina el jugador, wordle de futbolistas y camiseta de club pixelada. Las preguntas se generan con IA.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;600;700&display=swap">
+<style>
+/* Diseño: césped visto desde arriba. Columna única, modos como filas. */
+:root{color-scheme:dark;--bg:#11492a;--panel:#0b2a1b;--line:#4f7d63;--fg:#eef5ee;--mut:#d3e8da;--acc:#ffd23f;--ink:#14210f;--ok:#3fbf6f;--no:#e5604f;--casi:#d9a21b;--off:#3a4a46;
+--d:'Big Shoulders Display',Impact,sans-serif;--t:'Figtree',system-ui,sans-serif}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--t);min-height:100vh}
+/* Franjas del césped, círculo central, línea de medio campo y áreas */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ --l:rgba(255,255,255,.22);
+ background:
+  radial-gradient(circle at 50% 50%,var(--l) 0 5px,transparent 6px 86px,var(--l) 87px 90px,transparent 91px),
+  linear-gradient(var(--l),var(--l)) center/100% 3px no-repeat,
+  linear-gradient(var(--l),var(--l)) center top 96px/220px 3px no-repeat,
+  linear-gradient(var(--l),var(--l)) center bottom 96px/220px 3px no-repeat,
+  linear-gradient(var(--l),var(--l)) left calc(50% - 110px) top/3px 99px no-repeat,
+  linear-gradient(var(--l),var(--l)) right calc(50% - 110px) top/3px 99px no-repeat,
+  linear-gradient(var(--l),var(--l)) left calc(50% - 110px) bottom/3px 99px no-repeat,
+  linear-gradient(var(--l),var(--l)) right calc(50% - 110px) bottom/3px 99px no-repeat,
+  repeating-linear-gradient(180deg,#11492a 0 70px,#16552f 70px 140px)}
+main{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 40px;display:flex;flex-direction:column;gap:14px}
+claude-header{padding:0 12px;--claude-color:var(--fg)}
+h1{font:900 clamp(2.4rem,11vw,3.6rem)/.95 var(--d);text-transform:uppercase;margin:8px 0 0}
+h1 span{color:var(--acc)}
+h2{font:700 1.5rem/1.15 var(--d);margin:0;text-wrap:balance}
+p{margin:0}.mut{color:var(--mut);font-size:.9rem}
+button,input{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:11px 14px}
+button{cursor:pointer;font-weight:600}button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.col{display:flex;flex-direction:column;gap:8px}
+.lvl button{flex:1}.lvl button[aria-pressed=true]{background:var(--fg);color:var(--ink);border-color:var(--fg)}
+.modo{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+.modo b{display:block;font:700 1.45rem/1.1 var(--d)}.modo small{color:var(--mut);font-weight:400}
+.rec{font:700 1.5rem var(--d);color:var(--acc)}
+.marcador{display:flex;justify-content:space-between;align-items:center;border-block:2px solid var(--line);padding:8px 0;font:700 1.25rem var(--d);font-variant-numeric:tabular-nums}
+form{display:flex;gap:8px}form input{flex:1;min-width:0}
+.opc{text-align:left}.ok{background:var(--ok)!important;color:var(--ink)!important}.no{background:var(--no)!important;color:var(--ink)!important}
+.pista{background:var(--panel);border-radius:8px;padding:8px 12px;margin-top:6px}
+canvas{width:min(240px,70vw);aspect-ratio:1;align-self:center;image-rendering:pixelated}
+.grid{display:flex;flex-direction:column;gap:5px;align-items:center}
+.fila{display:flex;gap:5px;width:100%;justify-content:center}
+.c{background-color:var(--panel);flex:1;max-width:46px;aspect-ratio:1;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font:900 1.5rem var(--d)}
+.c.g,.g{background:var(--ok);color:var(--ink)}.c.y,.y{background:var(--casi);color:var(--ink)}.c.x,.x{background:var(--off)}
+.kb{display:flex;flex-direction:column;gap:6px}.kb .fila{gap:4px}
+.kb button{flex:1;min-width:0;padding:12px 0;font-size:.95rem}
+.kb button.g{background:var(--ok)}.kb button.y{background:var(--casi)}.kb button.x{background:var(--off);color:var(--mut)}
+*{box-sizing:border-box}body{margin:0;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<main id="app"></main>
+
+<script>
+(()=>{
+"use strict";
+const app=document.getElementById("app");
+const NIVELES={facil:{n:"Fácil",p:10,d:"muy conocido, para aficionados ocasionales"},medio:{n:"Medio",p:20,d:"para quien sigue el fútbol cada semana"},dificil:{n:"Difícil",p:30,d:"para expertos en historia del fútbol, pero siempre verificable"}};
+const RONDA=5;
+let sample=null, iaLista=globalThis.claude?.use?claude.use("sample").then(s=>sample=s).catch(()=>null):Promise.resolve(null);
+let nivel=leer("nivel","facil"); if(!NIVELES[nivel])nivel="facil";
+let partida=null, teclado=null;
+
+function leer(k,d){try{const v=JSON.parse(localStorage.getItem("fq_"+k));return v??d}catch{return d}}
+function guardar(k,v){try{localStorage.setItem("fq_"+k,JSON.stringify(v))}catch{}}
+function el(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k.startsWith("on"))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e}
+const boton=(t,fn,cls)=>el("button",{type:"button",class:cls||"",onclick:fn},t);
+const mezclar=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).toLowerCase().replace(/ñ/g,"~").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/~/g,"ñ").replace(/[^a-z0-9ñ ]/g," ").replace(/\b(el|la|los|las|fc|cf)\b/g," ").replace(/\s+/g," ").trim();
+function dist(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function acierta(txt,validas){const t=norm(txt);if(!t)return false;return validas.some(v=>{const n=norm(v);if(/\d/.test(n))return t===n;return t===n||(n.length>=5&&dist(t,n)<=(n.length>=9?2:1))})}
+const texto=v=>typeof v==="string"&&v.trim().length>0;
+const lista=v=>Array.isArray(v)&&v.every(texto);
+
+/* Formulario de respuesta escrita */
+function entrada(label,enviar){const i=el("input",{id:"resp",placeholder:label,"aria-label":label,autocomplete:"off"});
+  const f=el("form",{},i,el("button",{class:"pri"},"Probar"));f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){enviar(i.value);i.value=""}};
+  setTimeout(()=>i.focus({preventScroll:true}),0);return f}
+
+/* ───────── MODOS: para añadir uno nuevo, se añade un objeto aquí ─────────
+   id, nombre, desc, formato (lo que se pide a la IA), valida(x), clave(x),
+   banco {facil,medio,dificil}, jugar(x, zona, fin(acertado, puntos, solucion)) */
+const MODOS=[
+{id:"normal",nombre:"Preguntas",desc:"Escribe la respuesta",
+ formato:'preguntas generales de fútbol de respuesta corta. Cada elemento: {"p":"pregunta","r":"respuesta","alias":["otras formas válidas, p. ej. solo el apellido o el número en letras"]}',
+ valida:x=>texto(x.p)&&texto(x.r)&&lista(x.alias),clave:x=>x.p,
+ jugar(x,z,fin){z.append(el("h2",{},x.p),entrada("Tu respuesta",v=>fin(acierta(v,[x.r,...x.alias]),NIVELES[nivel].p,x.r)),boton("Me rindo",()=>fin(false,0,x.r)))}},
+{id:"abc",nombre:"A B C",desc:"Tres opciones, una correcta",
+ formato:'preguntas de fútbol tipo test. Cada elemento: {"p":"pregunta","o":["correcta","incorrecta","incorrecta"]}. La primera opción es SIEMPRE la correcta.',
+ valida:x=>texto(x.p)&&lista(x.o)&&x.o.length===3&&new Set(x.o.map(norm)).size===3,clave:x=>x.p,
+ jugar(x,z,fin){const caja=el("div",{class:"col"});mezclar(x.o).forEach((o,i)=>caja.append(boton("ABC"[i]+")  "+o,e=>{const bien=o===x.o[0];[...caja.children].forEach(b=>{b.disabled=true;if(b.textContent.slice(4)===x.o[0])b.classList.add("ok")});if(!bien)e.currentTarget.classList.add("no");fin(bien,NIVELES[nivel].p,x.o[0])},"opc")));z.append(el("h2",{},x.p),caja)}},
+{id:"jugador",nombre:"Adivina el jugador",desc:"Menos pistas, más puntos",
+ formato:'retos de adivinar un futbolista. Cada elemento: {"r":"nombre completo","alias":["apellido o apodo"],"pistas":["4 pistas, de la más difícil a la más fácil, sin decir su nombre"]}. Usa hechos históricos estables, no el club actual.',
+ valida:x=>texto(x.r)&&lista(x.alias)&&lista(x.pistas)&&x.pistas.length>=3,clave:x=>x.r,
+ jugar(x,z,fin){let n=0;const caja=el("div",{}),aviso=el("p",{class:"mut","aria-live":"polite"});
+  const mas=boton("Otra pista",()=>ver());
+  const ver=()=>{caja.append(el("p",{class:"pista"},`${n+1}. ${x.pistas[n]}`));n++;mas.disabled=n>=x.pistas.length};
+  ver();z.append(el("h2",{},"¿Quién es?"),caja,entrada("Nombre del jugador",v=>{if(acierta(v,[x.r,...x.alias]))fin(true,Math.max(5,Math.round(NIVELES[nivel].p*(x.pistas.length-n+1)/x.pistas.length)),x.r);else{aviso.textContent=`No es ${v}. Prueba otra vez o pide una pista.`}}),aviso,el("div",{class:"row"},mas,boton("Me rindo",()=>fin(false,0,x.r))))}},
+{id:"wordle",nombre:"Wordle futbolero",desc:"Un apellido en 6 intentos",
+ formato:'apellidos o nombres deportivos de futbolistas para un wordle. Cada elemento: {"w":"UNA sola palabra de 4 a 8 letras, sin tildes ni espacios","pista":"pista breve sin decir el nombre"}',
+ valida:x=>{if(!texto(x.w)||!texto(x.pista))return false;x.w=x.w.toUpperCase().replace(/Ñ/g,"~").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/~/g,"Ñ");return /^[A-ZÑ]{4,8}$/.test(x.w)},clave:x=>x.w,
+ jugar(x,z,fin){const W=x.w,L=W.length;let fila=0,act="",hecho=false;const teclas={},orden={x:1,y:2,g:3};
+  const filas=Array.from({length:6},()=>el("div",{class:"fila"},...Array.from({length:L},()=>el("div",{class:"c"}))));
+  const aviso=el("p",{class:"mut","aria-live":"polite"},`${L} letras.`+(nivel==="facil"?" Pista: "+x.pista:""));
+  const pinta=()=>[...filas[fila].children].forEach((c,i)=>c.textContent=act[i]||"");
+  const pulsa=k=>{if(hecho)return;
+   if(k==="⌫")act=act.slice(0,-1);
+   else if(k==="OK"){if(act.length<L){aviso.textContent=`Faltan letras: son ${L}.`;return}
+     const res=Array(L).fill("x"),libres={};[...W].forEach((ch,i)=>{if(act[i]===ch)res[i]="g";else libres[ch]=(libres[ch]||0)+1});
+     [...act].forEach((ch,i)=>{if(res[i]!=="g"&&libres[ch]){res[i]="y";libres[ch]--}});
+     [...filas[fila].children].forEach((c,i)=>{c.classList.add(res[i]);c.setAttribute("aria-label",act[i]+(res[i]==="g"?" en su sitio":res[i]==="y"?" en otro sitio":" no está"));const t=teclas[act[i]];if(t&&orden[res[i]]>(orden[t.className]||0))t.className=res[i]});
+     const bien=act===W;fila++;act="";
+     if(bien||fila===6){hecho=true;teclado=null;fin(bien,NIVELES[nivel].p+(bien?(6-fila)*2:0),W)}return}
+   else if(act.length<L)act+=k;
+   pinta()};
+  const kb=el("div",{class:"kb"},...["QWERTYUIOP","ASDFGHJKLÑ","ZXCVBNM"].map((r,i)=>{const ks=[...r];if(i===2){ks.unshift("OK");ks.push("⌫")}return el("div",{class:"fila"},...ks.map(k=>{const b=boton(k,()=>pulsa(k));b.setAttribute("aria-label",k==="⌫"?"Borrar":k);if(k.length===1&&k!=="⌫")teclas[k]=b;return b}))}));
+  teclado=pulsa;
+  z.append(el("h2",{},"Adivina el futbolista"),aviso,el("div",{class:"grid"},...filas),kb);
+  if(nivel!=="facil")z.append(boton("Ver pista",e=>{aviso.textContent=`${L} letras. Pista: ${x.pista}`;e.currentTarget.disabled=true}))}},
+{id:"club",nombre:"Club pixelado",desc:"Reconoce los colores de la camiseta",
+ formato:'clubes para reconocer por los colores de su camiseta local tradicional. Cada elemento: {"r":"club","alias":["nombres cortos"],"patron":"lisa|rayas|aros|mitades|banda|franja|cinta|mangas","c1":"#color principal","c2":"#color secundario","pistas":["país","dato histórico","ciudad"]}. rayas=verticales, aros=horizontales, banda=diagonal, franja=una vertical central, cinta=una horizontal en el pecho, mangas=mangas de c2.',
+ valida:x=>texto(x.r)&&lista(x.alias)&&lista(x.pistas)&&x.pistas.length===3&&/^#[0-9a-f]{6}$/i.test(x.c1)&&/^#[0-9a-f]{6}$/i.test(x.c2)&&["lisa","rayas","aros","mitades","banda","franja","cinta","mangas"].includes(x.patron),clave:x=>x.r,
+ jugar(x,z,fin){const res={facil:[18,26,40,64],medio:[12,18,28,44],dificil:[8,12,20,32]}[nivel];let n=0;
+  const cv=el("canvas",{width:240,height:240,role:"img","aria-label":"Camiseta pixelada del club misterioso"}),caja=el("div",{}),aviso=el("p",{class:"mut","aria-live":"polite"});
+  const pintar=r=>{const s=camiseta(x),m=el("canvas",{width:r,height:r});m.getContext("2d").drawImage(s,0,0,r,r);const g=cv.getContext("2d");g.imageSmoothingEnabled=false;g.clearRect(0,0,240,240);g.drawImage(m,0,0,240,240)};
+  const pista=()=>{caja.append(el("p",{class:"pista"},x.pistas[n]));n++;pintar(res[n]);mas.disabled=n>=3};
+  const mas=boton("Más nitidez y pista",()=>pista());
+  pintar(res[0]);if(nivel==="facil")pista();
+  z.append(el("h2",{},"¿Qué club es?"),cv,caja,entrada("Nombre del club",v=>{if(acierta(v,[x.r,...x.alias])){pintar(240);fin(true,Math.max(5,Math.round(NIVELES[nivel].p*(4-n)/4)),x.r)}else aviso.textContent=`No es ${v}. Prueba otra vez.`}),aviso,el("div",{class:"row"},mas,boton("Me rindo",()=>{pintar(240);fin(false,0,x.r)})))}}
+];
+
+function camiseta(x){const c=el("canvas",{width:240,height:240}),g=c.getContext("2d");
+ g.beginPath();[[80,30],[105,30],[120,48],[135,30],[160,30],[220,65],[198,112],[174,100],[174,215],[66,215],[66,100],[42,112],[20,65]].forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.closePath();
+ g.save();g.clip();g.fillStyle=x.c1;g.fillRect(0,0,240,240);g.fillStyle=x.c2;
+ if(x.patron==="rayas")for(let i=27;i<240;i+=36)g.fillRect(i,0,18,240);
+ if(x.patron==="aros")for(let i=50;i<240;i+=40)g.fillRect(0,i,240,20);
+ if(x.patron==="cinta")g.fillRect(0,95,240,44);
+ if(x.patron==="mitades")g.fillRect(120,0,120,240);
+ if(x.patron==="franja")g.fillRect(96,0,48,240);
+ if(x.patron==="mangas"){g.fillRect(0,0,66,240);g.fillRect(174,0,66,240)}
+ if(x.patron==="banda"){g.translate(120,125);g.rotate(Math.PI/4);g.fillRect(-18,-200,36,400)}
+ g.restore();g.strokeStyle="#d3e8da";g.lineWidth=5;g.stroke();return c}
+
+/* ───────── Preguntas de reserva (sin IA) ───────── */
+const P=(p,r,...alias)=>({p,r,alias}), A=(p,...o)=>({p,o}), J=(r,alias,...pistas)=>({r,alias:alias.split("|"),pistas}), W=(w,pista)=>({w,pista}), C=(r,alias,patron,c1,c2,...pistas)=>({r,alias:alias.split("|"),patron,c1,c2,pistas});
+const BANCO={
+normal:{
+ facil:[P("¿Cada cuántos años se juega el Mundial?","4","cuatro"),P("¿Cuántos jugadores de un equipo empiezan un partido?","11","once"),P("¿Qué selección ganó el Mundial de 2022?","Argentina"),P("¿Qué color de tarjeta expulsa a un jugador?","Roja","rojo","tarjeta roja"),P("¿Cómo se llama el estadio del FC Barcelona?","Camp Nou","Spotify Camp Nou")],
+ medio:[P("¿Quién marcó el gol de la final del Mundial 2010?","Andrés Iniesta","Iniesta"),P("¿En qué país se jugó el primer Mundial, en 1930?","Uruguay"),P("¿Qué selección ganó la Eurocopa 2004?","Grecia"),P("¿Qué club ganó la primera Copa de Europa, en 1956?","Real Madrid","Madrid"),P("¿Qué portero ha ganado el Balón de Oro?","Lev Yashin","Yashin","Yasin")],
+ dificil:[P("¿Quién marcó 13 goles en el Mundial de 1958?","Just Fontaine","Fontaine"),P("¿Qué club inglés ganó la Copa de Europa en 1979 y 1980?","Nottingham Forest","Forest"),P("¿Qué selección ganó la Eurocopa 1992 tras entrar a última hora?","Dinamarca"),P("¿Qué club rumano ganó la Copa de Europa de 1986?","Steaua de Bucarest","Steaua","Steaua Bucarest","FCSB"),P("¿Quién marcó el primer gol de la historia de los Mundiales?","Lucien Laurent","Laurent")]},
+abc:{
+ facil:[A("¿De qué país es Lionel Messi?","Argentina","Uruguay","España"),A("¿Quién puede usar las manos dentro de su área?","El portero","El capitán","El defensa central"),A("¿Cuánto dura un partido sin añadido?","90 minutos","80 minutos","100 minutos"),A("¿Qué selección tiene más Mundiales masculinos?","Brasil","Alemania","Italia"),A("¿Desde qué distancia se lanza un penalti?","11 metros","9 metros","13 metros")],
+ medio:[A("¿Quién ganó el Mundial 2014?","Alemania","Argentina","Países Bajos"),A("¿En qué club debutó Cristiano Ronaldo como profesional?","Sporting de Portugal","Benfica","Oporto"),A("¿Dónde se jugó el Mundial 2002?","Corea del Sur y Japón","China","Estados Unidos"),A("¿Qué selección ganó la Eurocopa 2016?","Portugal","Francia","Alemania"),A("¿En qué ciudad juega el Borussia que viste de amarillo?","Dortmund","Mönchengladbach","Leverkusen")],
+ dificil:[A("¿Quién ganó el Balón de Oro de 1956, el primero?","Stanley Matthews","Alfredo Di Stéfano","Raymond Kopa"),A("¿Qué selección ganó el Mundial de 1950?","Uruguay","Brasil","Italia"),A("¿Qué club ganó la Copa de Europa de 1967?","Celtic","Inter de Milán","Benfica"),A("¿Quién ganó la primera Eurocopa, en 1960?","Unión Soviética","Yugoslavia","España"),A("¿Qué equipo ganó la Liga española 1999-2000?","Deportivo de La Coruña","Valencia","Barcelona")]},
+jugador:{
+ facil:[J("Lionel Messi","Messi|Leo Messi","Nací en Rosario","Soy zurdo","Gané ocho Balones de Oro","Fui campeón del mundo con Argentina en 2022"),J("Cristiano Ronaldo","Cristiano|Ronaldo|CR7","Nací en Madeira","Triunfé en Manchester","Gané cinco Balones de Oro","Celebro gritando «Siuuu»"),J("Zinedine Zidane","Zidane|Zizou","Jugué en la Juventus","Marqué dos goles en la final de un Mundial","Gané la Champions como entrenador tres veces seguidas","Di un cabezazo famoso en 2006")],
+ medio:[J("Andrés Iniesta","Iniesta","Nací en Fuentealbilla","Me formé en La Masia","Acabé jugando en Japón","Marqué en la final de 2010"),J("Ronaldinho","Ronaldinho Gaúcho|Dinho","Empecé en el Grêmio","Pasé por el PSG","Gané el Mundial 2002","El Bernabéu me aplaudió con el Barça"),J("Iker Casillas","Casillas|Iker","Nací en Móstoles","Debuté muy joven en el Real Madrid","Acabé en el Oporto","Fui el portero capitán campeón del mundo")],
+ dificil:[J("George Weah","Weah","Jugué en el Mónaco","Ganó el Balón de Oro de 1995","Jugué en el Milan","Fui presidente de Liberia"),J("Hristo Stoichkov","Stoichkov|Stoickov","Empecé a destacar en el CSKA","Compartí la Bota de Oro del Mundial 1994","Jugué en el Dream Team","Gané el Balón de Oro siendo búlgaro"),J("Ferenc Puskás","Puskas","Jugué en el Honvéd","Jugué una final de Mundial en 1954","Marqué cuatro goles en una final europea","El premio al mejor gol lleva mi nombre")]},
+wordle:{
+ facil:[W("MESSI","Campeón del mundo en 2022"),W("KANE","Delantero inglés"),W("SALAH","Estrella egipcia"),W("PEDRI","Centrocampista canario"),W("MODRIC","Croata, Balón de Oro 2018")],
+ medio:[W("XAVI","Cerebro de La Masia"),W("TOTTI","Leyenda de la Roma"),W("KROOS","Centrocampista alemán"),W("PIRLO","Maestro italiano de las faltas"),W("RAUL","El 7 del Madrid de los 2000")],
+ dificil:[W("HAGI","El Maradona de los Cárpatos"),W("SUKER","Bota de Oro en 1998"),W("LAUDRUP","Genio danés"),W("SAVIOLA","Le llamaban el Conejo"),W("YASHIN","La Araña Negra")]},
+club:{
+ facil:[C("Barcelona","Barça","rayas","#a50044","#004d98","España","Més que un club","Cataluña"),C("Juventus","Juve","rayas","#ffffff","#111111","Italia","La Vecchia Signora","Turín"),C("Milan","AC Milan","rayas","#d0021b","#111111","Italia","Siete Copas de Europa","Lombardía"),C("Boca Juniors","Boca","cinta","#0a3a82","#ffd200","Argentina","Juega en La Bombonera","Buenos Aires"),C("Ajax","Ajax de Ámsterdam","franja","#ffffff","#d2122e","Países Bajos","La escuela de Cruyff","Ámsterdam")],
+ medio:[C("Arsenal","Gunners","mangas","#db0007","#ffffff","Inglaterra","Ganó la liga 2003-04 sin perder","Londres"),C("Atlético de Madrid","Atlético|Atleti","rayas","#ffffff","#cb3524","España","Los colchoneros","Madrid"),C("Celtic","Celtic de Glasgow","aros","#ffffff","#018749","Escocia","Campeón de Europa en 1967","Glasgow"),C("Paris Saint-Germain","PSG|Paris","franja","#004170","#da291c","Francia","Jugaron Ibrahimović y Neymar","París"),C("River Plate","River","banda","#ffffff","#e10600","Argentina","Los Millonarios","Buenos Aires")],
+ dificil:[C("Peñarol","Club Atlético Peñarol","rayas","#ffd200","#111111","Uruguay","Cinco Copas Libertadores","Montevideo"),C("Feyenoord","Feyenoord Rotterdam","mitades","#e30613","#ffffff","Países Bajos","Campeón de Europa en 1970","Róterdam"),C("Sporting de Portugal","Sporting|Sporting CP|Sporting de Lisboa","aros","#ffffff","#008057","Portugal","Cantera de Figo","Lisboa"),C("Blackburn Rovers","Blackburn","mitades","#009ee0","#ffffff","Inglaterra","Campeón de la Premier en 1995","Lancashire"),C("Rayo Vallecano","Rayo","banda","#ffffff","#e53027","España","Los franjirrojos","Vallecas")]}
+};
+
+/* Más preguntas de reserva */
+const MAS={
+normal:{
+ facil:[P("¿Cuántos goles son un hat-trick?","3","tres"),P("¿Cuántos puntos da una victoria en liga?","3","tres"),P("¿Qué selección es conocida como la Canarinha?","Brasil"),P("¿En qué ciudad está el estadio Santiago Bernabéu?","Madrid"),P("¿De qué país es Kylian Mbappé?","Francia"),P("¿Qué selección es conocida como la Azzurra?","Italia"),P("¿Cómo se llama la infracción por estar adelantado al recibir el balón?","Fuera de juego","offside","orsai"),P("¿Cómo se llama el saque desde la esquina?","Córner","saque de esquina","corner"),P("¿Cuántas partes tiene un partido sin prórroga?","2","dos"),P("¿Cómo se llama el principal torneo europeo de clubes?","Champions League","Liga de Campeones","Champions")],
+ medio:[P("¿En qué país se jugó el Mundial 2010?","Sudáfrica"),P("¿Qué selección ganó el Mundial 2018?","Francia"),P("¿Cómo se llama el estadio del Liverpool?","Anfield"),P("¿Qué entrenador logró el triplete con el Barça en 2009?","Pep Guardiola","Guardiola"),P("¿Qué club ganó la Champions de 2005 tras ir perdiendo 3-0?","Liverpool"),P("¿Quién marcó el gol de la «mano de Dios»?","Diego Maradona","Maradona"),P("¿En qué club italiano se convirtió Maradona en ídolo?","Nápoles","Napoli"),P("¿Qué selección ganó las Eurocopas de 2008 y 2012?","España"),P("¿Quién marcó el último penalti de la final del Mundial 2006?","Fabio Grosso","Grosso"),P("¿Qué selección ganó el Mundial 1966?","Inglaterra")],
+ dificil:[P("¿Quién marcó el gol decisivo del Maracanazo en 1950?","Alcides Ghiggia","Ghiggia"),P("¿Qué selección ganó la primera Copa América, en 1916?","Uruguay"),P("¿Qué selección perdió las finales de los Mundiales de 1974 y 1978?","Países Bajos","Holanda"),P("¿Quién marcó tres goles en la final del Mundial 1966?","Geoff Hurst","Hurst"),P("¿Qué club ganó la Copa de Europa de 1991 en Bari?","Estrella Roja","Estrella Roja de Belgrado","Crvena Zvezda"),P("¿Qué selección africana llegó a cuartos en el Mundial 1990?","Camerún"),P("¿Quién capitaneó a Alemania Federal, campeona en 1974?","Franz Beckenbauer","Beckenbauer"),P("¿Qué club argentino ha ganado más Copas Libertadores?","Independiente"),P("¿Qué holandés marcó de volea en la final de la Eurocopa 1988?","Marco van Basten","Van Basten","Basten"),P("¿En qué país se jugó el Mundial 1962?","Chile")]},
+abc:{
+ facil:[A("¿Cuántos jugadores pueden verse en el campo al empezar un partido?","22","20","24"),A("¿Qué equipo juega en Old Trafford?","Manchester United","Manchester City","Arsenal"),A("¿Qué significan dos amarillas en un partido?","Expulsión","Penalti","Nada"),A("¿De qué país es Neymar?","Brasil","Portugal","Colombia"),A("¿Quién dirige el partido sobre el césped?","El árbitro","El delegado","El capitán"),A("¿De qué color viste tradicionalmente el Chelsea?","Azul","Rojo","Verde"),A("¿En qué país se juega la Premier League?","Inglaterra","Alemania","Francia"),A("¿Cuánto dura cada parte de un partido?","45 minutos","40 minutos","50 minutos")],
+ medio:[A("¿Quién ganó el Mundial 1998?","Francia","Brasil","Italia"),A("¿Qué club ganó el triplete en 2010?","Inter de Milán","Bayern","Barcelona"),A("¿Qué liga ganó el Leicester en 2016?","Premier League","Serie A","Bundesliga"),A("¿De qué selección es leyenda Zlatan Ibrahimović?","Suecia","Croacia","Serbia"),A("¿En qué estadio juega el Milan?","San Siro","Olímpico de Roma","Allianz Stadium"),A("¿Quién ganó la Eurocopa 2020?","Italia","Inglaterra","Dinamarca"),A("¿Qué club es conocido como los Red Devils?","Manchester United","Liverpool","Nottingham Forest"),A("¿Qué selección ganó el Mundial 1986?","Argentina","Alemania","México")],
+ dificil:[A("¿Quién fue el máximo goleador del Mundial 1986?","Gary Lineker","Diego Maradona","Careca"),A("¿Qué club ganó la Champions de 2004?","Oporto","Mónaco","Deportivo"),A("¿Dónde se jugó la final del Mundial 1954?","Berna","Zúrich","Basilea"),A("¿Quién ganó la Copa de Europa de 1988?","PSV Eindhoven","Benfica","Ajax"),A("¿Qué selección debutó llegando a semifinales en el Mundial 1998?","Croacia","Japón","Jamaica"),A("¿Quién entrenaba a Grecia en la Eurocopa 2004?","Otto Rehhagel","Guus Hiddink","Karel Brückner"),A("¿Qué club ganó la Copa Intercontinental de 1960?","Real Madrid","Peñarol","Santos"),A("¿Quién ganó el Balón de Oro de 1960?","Luis Suárez Miramontes","Ferenc Puskás","Uwe Seeler")]},
+jugador:{
+ facil:[J("Neymar","Neymar Jr","Empecé en el Santos","Gané la Champions de 2015","Protagonicé el fichaje más caro de la historia al ir al PSG","Soy brasileño y llevé el 10"),J("Kylian Mbappé","Mbappe","Nací cerca de París","Empecé en el Mónaco","Marqué tres goles en una final de Mundial","Soy delantero francés"),J("Sergio Ramos","Ramos","Me formé en el Sevilla","Gané dos Eurocopas y un Mundial","Marqué en el minuto 93 en Lisboa","Fui capitán del Real Madrid"),J("Ronaldo Nazário","Ronaldo|Ronaldo Nazario|R9","Empecé en el Cruzeiro","Jugué en Barça e Inter","Marqué dos goles en la final de 2002","Me llamaban el Fenómeno"),J("David Beckham","Beckham","Fui canterano del Manchester United","Jugué en Los Angeles","Fui capitán de Inglaterra","Era famoso por mis faltas y mi peinado")],
+ medio:[J("Thierry Henry","Henry","Pasé por el Mónaco y la Juventus","Gané el Mundial 1998","Jugué en el Barça","Soy el máximo goleador histórico del Arsenal"),J("Gianluigi Buffon","Buffon|Gigi Buffon","Debuté en el Parma","Jugué una temporada en el PSG","Gané el Mundial 2006","Fui portero de la Juventus"),J("Carles Puyol","Puyol","Empecé como portero","Fui capitán de un triplete","Marqué de cabeza a Alemania en 2010","Era famoso por mi melena"),J("Kaká","Kaka|Ricardo Kaká","Empecé en el São Paulo","Gané la Champions de 2007","Fiché por el Real Madrid en 2009","Gané el Balón de Oro con el Milan"),J("Didier Drogba","Drogba","Jugué en el Marsella","Jugué en el Galatasaray","Marqué en la final de la Champions de 2012","Soy la leyenda de Costa de Marfil")],
+ dificil:[J("Eusébio","Eusebio","Nací en Mozambique","Gané la Copa de Europa de 1962","Fui máximo goleador del Mundial 1966","Me llamaban la Pantera Negra del Benfica"),J("Roberto Baggio","Baggio","Jugué en la Fiorentina","Acabé en el Brescia","Fallé un penalti en la final de 1994","Me llamaban Il Divino Codino"),J("Paco Gento","Gento|Francisco Gento","Empecé en el Racing de Santander","Jugaba de extremo izquierdo","Me llamaban la Galerna del Cantábrico","Gané seis Copas de Europa"),J("Gerd Müller","Muller|Gerd Muller","Me llamaban el Torpedo","Marqué en la final del Mundial 1974","Fui máximo goleador del Mundial 1970","Fui el gran goleador histórico del Bayern"),J("Michel Platini","Platini","Jugué en el Saint-Étienne","Gané tres Balones de Oro seguidos","Fui estrella de la Eurocopa 1984","Acabé presidiendo la UEFA")]},
+wordle:{
+ facil:[W("HAALAND","Goleador noruego"),W("NEYMAR","Extremo brasileño"),W("MBAPPE","Delantero francés"),W("YAMAL","Joven extremo del Barça"),W("BENZEMA","Balón de Oro 2022"),W("RAMOS","Central del gol en el 93"),W("GAVI","Centrocampista andaluz"),W("VINICIUS","Extremo brasileño del Madrid"),W("RODRI","Balón de Oro 2024"),W("RONALDO","El de CR7")],
+ medio:[W("PUYOL","Capitán con melena"),W("BUFFON","Portero italiano"),W("HENRY","Leyenda del Arsenal"),W("BECKHAM","Especialista inglés en faltas"),W("NEUER","Portero líbero alemán"),W("VILLA","El Guaje"),W("TORRES","El Niño"),W("MALDINI","Eterno defensa del Milan"),W("ROBBEN","Zurdo neerlandés"),W("ZIDANE","Genio francés")],
+ dificil:[W("BAGGIO","La coleta más famosa de Italia"),W("KEMPES","Goleador en 1978"),W("EUSEBIO","La Pantera Negra"),W("ZICO","El Pelé blanco"),W("GENTO","Seis Copas de Europa"),W("KUBALA","Ídolo del Barça de los 50"),W("NEDVED","Balón de Oro checo"),W("RIQUELME","Enganche de Boca"),W("ZAMORANO","Bam Bam"),W("RIVELINO","Zurdo brasileño de 1970")]},
+club:{
+ facil:[C("Liverpool","Liverpool FC","lisa","#c8102e","#ffffff","Inglaterra","You'll Never Walk Alone","Liverpool"),C("Real Madrid","Madrid","lisa","#ffffff","#ffffff","España","El club con más Copas de Europa","Madrid"),C("Chelsea","Chelsea FC","lisa","#034694","#ffffff","Inglaterra","Los Blues","Londres"),C("Borussia Dortmund","Dortmund|BVB","lisa","#fde100","#111111","Alemania","Su grada se llama el Muro Amarillo","Dortmund"),C("Manchester City","City|Man City","lisa","#6cabdd","#ffffff","Inglaterra","Triplete en 2023","Mánchester")],
+ medio:[C("Inter de Milán","Inter|Internazionale","rayas","#0057b8","#111111","Italia","Triplete en 2010","Milán"),C("Athletic Club","Athletic|Athletic de Bilbao|Bilbao","rayas","#ffffff","#d81e2c","España","Filosofía de cantera","Bilbao"),C("Real Betis","Betis","rayas","#ffffff","#00954c","España","Manque pierda","Sevilla"),C("Oporto","Porto|FC Porto","rayas","#ffffff","#0047ab","Portugal","Campeón de Europa en 1987 y 2004","Oporto"),C("Flamengo","CR Flamengo","aros","#c4121a","#111111","Brasil","Ídolo: Zico","Río de Janeiro")],
+ dificil:[C("Newcastle United","Newcastle","rayas","#ffffff","#111111","Inglaterra","Las Urracas","Norte de Inglaterra"),C("West Ham United","West Ham","mangas","#7a263a","#1bb1e7","Inglaterra","Los Hammers","Londres"),C("Fiorentina","ACF Fiorentina","lisa","#5b2a86","#ffffff","Italia","La Viola","Florencia"),C("Palermo","US Palermo","lisa","#f4a6c0","#111111","Italia","Los rosanero","Sicilia"),C("Queens Park Rangers","QPR","aros","#ffffff","#1d5ba4","Inglaterra","Juega en Loftus Road","Londres")]}
+};
+for(const m in MAS)for(const n in MAS[m])BANCO[m][n].push(...MAS[m][n]);
+
+/* ───────── Pantallas ───────── */
+function inicio(){partida=null;teclado=null;
+ const niveles=el("div",{class:"row lvl",role:"group","aria-label":"Nivel"},...Object.entries(NIVELES).map(([k,v])=>{const b=boton(v.n,()=>{nivel=k;guardar("nivel",k);inicio()});b.setAttribute("aria-pressed",k===nivel);return b}));
+ const t=el("h1",{},"La Pizarra ",el("span",{},"del Fútbol"));
+ app.replaceChildren(t,el("p",{class:"mut"},`Elige nivel y modo. Cada partida tiene ${RONDA} retos.`),niveles,
+  ...MODOS.map(m=>el("button",{type:"button",class:"modo",onclick:()=>empezar(m)},el("span",{},el("b",{},m.nombre),el("small",{},m.desc)),el("span",{class:"rec",title:"Tu récord"},String(leer(`rec_${m.id}_${nivel}`,0))))))}
+
+/* Primero las no vistas; si ya salieron todas, las que hace más que no salen */
+function reserva(m){const v=leer("vistas_"+m.id,[]);return mezclar(m.id in BANCO?BANCO[m.id][nivel]:[]).sort((a,b)=>v.lastIndexOf(m.clave(a))-v.lastIndexOf(m.clave(b))).slice(0,RONDA)}
+
+async function empezar(m){
+ const yo=partida={m,i:0,pts:0,bien:0,cola:null,origen:"ia"};
+ const ctl=new AbortController();
+ const usar=(cola,origen)=>{if(partida!==yo||yo.cola)return;if(!cola.length){app.replaceChildren(el("p",{},"No hay preguntas para este modo. Inténtalo de nuevo."),boton("Volver",inicio));return}yo.cola=cola;yo.origen=origen;reto()};
+ app.replaceChildren(el("h2",{},"Preparando preguntas nuevas…"),el("p",{class:"mut","aria-live":"polite"},"La IA puede tardar hasta un minuto. La primera vez te pedirá permiso."),
+  boton("Jugar ya con las de reserva",()=>{ctl.abort();usar(reserva(m),"reserva")}),boton("Volver",()=>{ctl.abort();inicio()}));
+ await iaLista;
+ if(partida!==yo||yo.cola)return;
+ if(!sample)return usar(reserva(m),"sinia");
+ const vistas=leer("vistas_"+m.id,[]);
+ const prompt=`Crea ${RONDA+2} ${m.formato}
+Idioma: español. Nivel: ${NIVELES[nivel].n}, ${NIVELES[nivel].d}.
+Solo hechos históricos seguros; si dudas de un dato, no lo uses. Nada que dependa de fichajes, plantillas o récords recientes. Varía épocas, países y temas (semilla ${Math.random().toString(36).slice(2,8)}).
+No repitas estos ya usados: ${JSON.stringify(vistas.slice(-40))}
+Responde solo con un array JSON.`;
+ try{const d=await sample.json(prompt,{signal:ctl.signal,cache:false});
+  const ok=(Array.isArray(d)?d:[]).filter(x=>x&&m.valida(x)&&!vistas.includes(m.clave(x))).slice(0,RONDA);
+  usar(ok.length?ok:reserva(m),ok.length?"ia":"fallo");
+ }catch(e){if(e?.code==="cancelled")return;
+  usar(reserva(m),e?.code==="rate_limited"?"limite":e?.code==="not_granted"?"sinia":"fallo")}
+}
+
+function reto(){const s=partida,m=s.m,x=s.cola[s.i];teclado=null;
+ const marcador=el("span",{},`${s.pts} puntos`);
+ const zona=el("section",{class:"col"}),final=el("div",{class:"col","aria-live":"polite"});
+ const aviso={reserva:"Preguntas de reserva.",sinia:"Preguntas guardadas.",limite:"Has llegado al límite de uso de la IA. Preguntas de reserva.",fallo:"La IA no ha respondido bien. Preguntas de reserva.",ia:"Generada por IA. Puede contener errores."}[s.origen];
+ app.replaceChildren(el("div",{class:"marcador"},boton("Salir",inicio),el("span",{},`${m.nombre} · ${s.i+1}/${s.cola.length}`),marcador),zona,final,el("p",{class:"mut"},aviso));
+ const visto=leer("vistas_"+m.id,[]);visto.push(m.clave(x));guardar("vistas_"+m.id,visto.slice(-150));
+ let cerrado=false;
+ m.jugar(x,zona,(bien,p,solucion)=>{if(cerrado)return;cerrado=true;teclado=null;
+  if(bien){s.pts+=p;s.bien++}marcador.textContent=`${s.pts} puntos`;
+  zona.querySelectorAll("button,input").forEach(n=>n.disabled=true);
+  const sig=boton(s.i+1<s.cola.length?"Siguiente":"Ver resultado",()=>{s.i++;s.i<s.cola.length?reto():resultado()},"pri");
+  final.append(el("h2",{},bien?`¡Gol! +${p} puntos`:"Fuera"),el("p",{},"Respuesta: "+solucion),sig);sig.focus({preventScroll:true});sig.scrollIntoView({block:"nearest"})});
+}
+
+function resultado(){const s=partida,k=`rec_${s.m.id}_${nivel}`,antes=leer(k,0);if(s.pts>antes)guardar(k,s.pts);
+ app.replaceChildren(el("h1",{},"Final del ",el("span",{},"partido")),el("h2",{},`${s.bien} de ${s.cola.length} aciertos · ${s.pts} puntos`),el("p",{class:"mut"},s.pts>antes?"Nuevo récord.":`Tu récord: ${antes}`),boton("Jugar otra vez",()=>empezar(s.m),"pri"),boton("Cambiar de modo",inicio))}
+
+document.addEventListener("keydown",e=>{if(!teclado||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==="Enter"){if(e.target.tagName==="BUTTON"&&!e.target.closest(".kb"))return;e.preventDefault();teclado("OK")}else if(e.key==="Backspace")teclado("⌫");else if(/^[a-zñ]$/i.test(e.key))teclado(e.key.toUpperCase())});
+inicio();
+})();
+</script>
+
+</body>
+</html>
