@@ -52,7 +52,10 @@ canvas{width:min(240px,70vw);aspect-ratio:1;align-self:center;image-rendering:pi
 .kb{display:flex;flex-direction:column;gap:6px}.kb .fila{gap:4px}
 .kb button{flex:1;min-width:0;padding:12px 0;font-size:.95rem}
 .kb button.g{background:var(--ok)}.kb button.y{background:var(--casi)}.kb button.x{background:var(--off);color:var(--mut)}
+.contador{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 8px 8px 14px}.contador span{flex:1}.contador b{font:700 1.8rem var(--d);min-width:2ch;text-align:center}.contador button{width:48px;font-size:1.3rem}
+.carta{background:var(--panel);border:2px solid var(--acc);border-radius:8px;padding:40px 16px;text-align:center}.carta h2{font-size:2.2rem}
 *{box-sizing:border-box}body{margin:0;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}
+.puesto{display:flex;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-variant-numeric:tabular-nums}.puesto.yo{border-color:var(--acc);color:var(--acc)}
 </style>
 </head>
 <body>
@@ -65,6 +68,10 @@ canvas{width:min(240px,70vw);aspect-ratio:1;align-self:center;image-rendering:pi
 const app=document.getElementById("app");
 const NIVELES={facil:{n:"Fácil",p:10,d:"muy conocido, para aficionados ocasionales"},medio:{n:"Medio",p:20,d:"para quien sigue el fútbol cada semana"},dificil:{n:"Difícil",p:30,d:"para expertos en historia del fútbol, pero siempre verificable"}};
 const RONDA=5;
+/* ▼▼▼ PEGA AQUÍ LOS DATOS DE TU PROYECTO DE SUPABASE ▼▼▼ */
+const SB_URL="https://wjxtvohedsxtzjxmybns.supabase.co";
+const SB_KEY="sb_publishable__xsXHqBipc1WnV4N8xgXEA_8j6uai65";
+/* ▲▲▲ */
 let sample=null, iaLista=globalThis.claude?.use?claude.use("sample").then(s=>sample=s).catch(()=>null):Promise.resolve(null);
 let nivel=leer("nivel","facil"); if(!NIVELES[nivel])nivel="facil";
 let partida=null, teclado=null;
@@ -199,12 +206,75 @@ club:{
 };
 for(const m in MAS)for(const n in MAS[m])BANCO[m][n].push(...MAS[m][n]);
 
+/* ───────── Impostor (en grupo, pasando el móvil) ───────── */
+const SECRETOS={
+ jugadores:"Messi,Cristiano Ronaldo,Mbappé,Haaland,Neymar,Lamine Yamal,Pedri,Vinicius,Bellingham,Modric,Benzema,Lewandowski,Salah,De Bruyne,Rodri,Griezmann,Kane,Iniesta,Xavi,Sergio Ramos,Piqué,Puyol,Casillas,Buffon,Neuer,Courtois,Ter Stegen,Ronaldinho,Ronaldo Nazário,Zidane,Maradona,Pelé,Cruyff,Beckham,Henry,Kaká,Ibrahimovic,Luis Suárez,Fernando Torres,David Villa,Maldini,Pirlo,Totti,Drogba,Eto'o,Di María,Dembélé,Van Dijk".split(","),
+ clubes:"Barcelona,Real Madrid,Atlético de Madrid,Athletic Club,Valencia,Sevilla,Betis,Real Sociedad,Villarreal,Girona,Manchester United,Manchester City,Liverpool,Arsenal,Chelsea,Tottenham,Newcastle,Juventus,Milan,Inter de Milán,Nápoles,Roma,Bayern de Múnich,Borussia Dortmund,Bayer Leverkusen,PSG,Olympique de Marsella,Mónaco,Ajax,PSV,Benfica,Oporto,Sporting de Portugal,Celtic,Boca Juniors,River Plate,Flamengo,Santos,Inter Miami,Al-Nassr,Galatasaray".split(",")
+};
+let imp=leer("impostor",{n:4,k:1,cat:"jugadores"});
+function impostor(){partida=null;teclado=null;
+ const maxK=()=>Math.max(1,Math.floor((imp.n-1)/2));
+ imp.n=Math.min(20,Math.max(3,imp.n|0));imp.k=Math.min(maxK(),Math.max(1,imp.k|0));if(!SECRETOS[imp.cat])imp.cat="jugadores";
+ const contador=(label,campo,min,max)=>el("div",{class:"contador"},el("span",{},label),boton("−",()=>{imp[campo]=Math.max(min,imp[campo]-1);impostor()}),el("b",{},String(imp[campo])),boton("+",()=>{imp[campo]=Math.min(max,imp[campo]+1);impostor()}));
+ const menos=contador("Jugadores","n",3,20),impos=contador("Impostores","k",1,maxK());
+ menos.children[1].setAttribute("aria-label","Un jugador menos");menos.children[3].setAttribute("aria-label","Un jugador más");
+ impos.children[1].setAttribute("aria-label","Un impostor menos");impos.children[3].setAttribute("aria-label","Un impostor más");
+ const cats=el("div",{class:"row lvl"},...[["jugadores","Futbolistas"],["clubes","Clubes"]].map(([k,t])=>{const b=boton(t,()=>{imp.cat=k;impostor()});b.setAttribute("aria-pressed",imp.cat===k);return b}));
+ app.replaceChildren(el("h1",{},"El ",el("span",{},"Impostor")),el("p",{class:"mut"},"Todos ven el mismo secreto menos los impostores. Cada uno dice una palabra relacionada y después se vota quién miente."),
+  cats,menos,impos,boton("Repartir cartas",repartir,"pri"),boton("Volver",inicio))}
+function repartir(){guardar("impostor",imp);
+ const usados=leer("imp_usados",[]);let libres=SECRETOS[imp.cat].filter(x=>!usados.includes(x));if(!libres.length)libres=SECRETOS[imp.cat];
+ const secreto=mezclar(libres)[0];guardar("imp_usados",[...usados,secreto].slice(-60));
+ const malos=new Set(mezclar([...Array(imp.n).keys()]).slice(0,imp.k));
+ const pasar=i=>{if(i===imp.n)return jugar();
+  app.replaceChildren(el("h2",{},`Pasa el móvil al jugador ${i+1}`),el("p",{class:"mut"},"Que nadie más mire la pantalla."),boton("Ver mi carta",()=>{
+   const malo=malos.has(i);
+   app.replaceChildren(el("p",{class:"mut"},`Jugador ${i+1}`),el("div",{class:"carta"},el("h2",{},malo?"Eres el IMPOSTOR":secreto),el("p",{},malo?`Disimula. La categoría es ${imp.cat==="clubes"?"clubes":"futbolistas"}.`:"Este es el secreto.")),boton("Ocultar y pasar",()=>pasar(i+1),"pri"))},"pri"),boton("Cancelar",impostor))};
+ const jugar=()=>{const empieza=1+(Math.random()*imp.n|0);
+  app.replaceChildren(el("h2",{},`Empieza el jugador ${empieza}`),el("p",{},`Hay ${imp.k} ${imp.k===1?"impostor":"impostores"} entre ${imp.n}. Decid una palabra por turno y votad.`),
+   boton("Revelar impostores",()=>app.replaceChildren(el("div",{class:"carta"},el("h2",{},(imp.k===1?"Impostor: jugador ":"Impostores: jugadores ")+[...malos].map(i=>i+1).sort((a,b)=>a-b).join(", ")),el("p",{},"El secreto era "+secreto+".")),boton("Otra ronda",repartir,"pri"),boton("Cambiar ajustes",impostor),boton("Salir",inicio)),"pri"))};
+ pasar(0)}
+
+/* ───────── Clasificación online ───────── */
+const conectado=()=>SB_URL.startsWith("https://")&&!SB_KEY.startsWith("PEGA");
+async function api(ruta,cuerpo){
+ const res=await fetch(SB_URL.replace(/\/(rest\/v1\/?)?$/,"")+"/rest/v1/"+ruta,{method:cuerpo?"POST":"GET",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:cuerpo?JSON.stringify(cuerpo):undefined});
+ if(!res.ok)throw new Error(res.status);
+ const t=await res.text();return t?JSON.parse(t):null}
+const subir=(modo,niv,puntos)=>api("rpc/guardar_puntos",{p_nombre:leer("nombre",""),p_modo:modo,p_nivel:niv,p_puntos:puntos});
+/* Envía los récords guardados en este dispositivo; el servidor solo conserva el mayor */
+async function sincronizar(){if(!conectado()||!leer("nombre",""))return;
+ for(const m of MODOS)for(const n in NIVELES){const p=leer(`rec_${m.id}_${n}`,0);if(p>0)await subir(m.id,n,p)}}
+
+function jugadorActual(){
+ const actual=leer("nombre",""),i=el("input",{id:"nombre",placeholder:"Tu apodo (no tu nombre real)",maxlength:"15",autocomplete:"off","aria-label":"Tu apodo"});i.value=actual;
+ const aviso=el("p",{class:"mut","aria-live":"polite"},actual?`Juegas como ${actual}.`:"Pon un apodo para aparecer en la clasificación.");
+ const f=el("form",{},i,el("button",{class:"pri"},"Guardar"));
+ f.onsubmit=e=>{e.preventDefault();const n=i.value.trim().toLowerCase();
+  if(!/^[a-z0-9ñ_]{3,15}$/.test(n)){aviso.textContent="Usa de 3 a 15 letras, números o _, sin espacios ni acentos.";return}
+  /* Si cambia de jugador en el mismo dispositivo, sus récords empiezan de cero */
+  if(actual&&actual!==n)for(const m of MODOS)for(const k in NIVELES)guardar(`rec_${m.id}_${k}`,0);
+  guardar("nombre",n);inicio();sincronizar().catch(()=>{})};
+ return el("div",{class:"col"},f,aviso)}
+
+function clasificacion(modo="general"){partida=null;teclado=null;
+ const caja=el("div",{class:"col","aria-live":"polite"},el("p",{class:"mut"},"Cargando…"));
+ const sel=el("div",{class:"row"},...[{id:"general",nombre:"General"},...MODOS].map(m=>{const b=boton(m.nombre,()=>clasificacion(m.id));if(m.id===modo)b.className="pri";return b}));
+ app.replaceChildren(el("h1",{},"Clasifi",el("span",{},"cación")),sel,el("p",{class:"mut"},modo==="general"?"Suma de tus mejores puntuaciones en todos los modos y niveles.":`Mejor partida en nivel ${NIVELES[nivel].n}.`),caja,boton("Volver",inicio));
+ if(!conectado()){caja.replaceChildren(el("p",{},"Falta conectar la base de datos."));return}
+ const ruta=modo==="general"?"general?select=nombre,puntos&order=puntos.desc&limit=20":`puntuaciones?select=nombre,puntos&modo=eq.${modo}&nivel=eq.${nivel}&order=puntos.desc&limit=20`;
+ sincronizar().catch(()=>{}).then(()=>api(ruta)).then(filas=>{
+  if(!filas.length){caja.replaceChildren(el("p",{},"Aún no hay puntuaciones. Juega una partida para ser el primero."));return}
+  caja.replaceChildren(...filas.map((x,i)=>el("div",{class:"puesto"+(x.nombre===leer("nombre","")?" yo":"")},el("span",{},`${i+1}. ${x.nombre}`),el("b",{},String(x.puntos)))))
+ }).catch(()=>caja.replaceChildren(el("p",{},"No se ha podido cargar. Revisa la conexión y los datos de Supabase.")))}
+
 /* ───────── Pantallas ───────── */
 function inicio(){partida=null;teclado=null;
  const niveles=el("div",{class:"row lvl",role:"group","aria-label":"Nivel"},...Object.entries(NIVELES).map(([k,v])=>{const b=boton(v.n,()=>{nivel=k;guardar("nivel",k);inicio()});b.setAttribute("aria-pressed",k===nivel);return b}));
  const t=el("h1",{},"La Pizarra ",el("span",{},"del Fútbol"));
- app.replaceChildren(t,el("p",{class:"mut"},`Elige nivel y modo. Cada partida tiene ${RONDA} retos.`),niveles,
-  ...MODOS.map(m=>el("button",{type:"button",class:"modo",onclick:()=>empezar(m)},el("span",{},el("b",{},m.nombre),el("small",{},m.desc)),el("span",{class:"rec",title:"Tu récord"},String(leer(`rec_${m.id}_${nivel}`,0))))))}
+ app.replaceChildren(t,el("p",{class:"mut"},`Elige nivel y modo. Cada partida tiene ${RONDA} retos.`),jugadorActual(),boton("🏆 Ver clasificación",()=>clasificacion()),niveles,
+  ...MODOS.map(m=>el("button",{type:"button",class:"modo",onclick:()=>empezar(m)},el("span",{},el("b",{},m.nombre),el("small",{},m.desc)),el("span",{class:"rec",title:"Tu récord"},String(leer(`rec_${m.id}_${nivel}`,0))))),
+  el("button",{type:"button",class:"modo",onclick:impostor},el("span",{},el("b",{},"Impostor"),el("small",{},"En grupo, con futbolistas o clubes"))))}
 
 /* Primero las no vistas; si ya salieron todas, las que hace más que no salen */
 function reserva(m){const v=leer("vistas_"+m.id,[]);return mezclar(m.id in BANCO?BANCO[m.id][nivel]:[]).sort((a,b)=>v.lastIndexOf(m.clave(a))-v.lastIndexOf(m.clave(b))).slice(0,RONDA)}
@@ -246,7 +316,10 @@ function reto(){const s=partida,m=s.m,x=s.cola[s.i];teclado=null;
 }
 
 function resultado(){const s=partida,k=`rec_${s.m.id}_${nivel}`,antes=leer(k,0);if(s.pts>antes)guardar(k,s.pts);
- app.replaceChildren(el("h1",{},"Final del ",el("span",{},"partido")),el("h2",{},`${s.bien} de ${s.cola.length} aciertos · ${s.pts} puntos`),el("p",{class:"mut"},s.pts>antes?"Nuevo récord.":`Tu récord: ${antes}`),boton("Jugar otra vez",()=>empezar(s.m),"pri"),boton("Cambiar de modo",inicio))}
+ app.replaceChildren(el("h1",{},"Final del ",el("span",{},"partido")),el("h2",{},`${s.bien} de ${s.cola.length} aciertos · ${s.pts} puntos`),el("p",{class:"mut"},s.pts>antes?"Nuevo récord.":`Tu récord: ${antes}`),boton("Jugar otra vez",()=>empezar(s.m),"pri"),boton("Cambiar de modo",inicio),boton("Ver clasificación",()=>clasificacion(s.m.id)))
+ if(conectado()){const estado=el("p",{class:"mut","aria-live":"polite"});app.append(estado);
+  if(!leer("nombre",""))estado.textContent="Pon un apodo en la portada para guardar tus puntos.";
+  else if(s.pts>0){estado.textContent="Guardando…";subir(s.m.id,nivel,s.pts).then(()=>estado.textContent="Puntuación enviada a la clasificación.").catch(()=>estado.textContent="No se ha podido guardar ahora. Se reintentará al abrir la clasificación.")}}}
 
 document.addEventListener("keydown",e=>{if(!teclado||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==="Enter"){if(e.target.tagName==="BUTTON"&&!e.target.closest(".kb"))return;e.preventDefault();teclado("OK")}else if(e.key==="Backspace")teclado("⌫");else if(/^[a-zñ]$/i.test(e.key))teclado(e.key.toUpperCase())});
